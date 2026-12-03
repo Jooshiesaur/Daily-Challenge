@@ -127,7 +127,12 @@ table{width:100%;border-collapse:collapse}th,td{padding:8px 6px;text-align:left;
         <label class="sw"><input type="checkbox" id="darkSw" aria-label="Dark mode"><span></span></label></div>
     </section>
     <section class="panel">
+      <div class="setrow"><div><strong>Mute all</strong><br><small class="hint">Silences all sounds and music without changing your volume levels.</small></div>
+        <label class="sw"><input type="checkbox" id="muteSw" aria-label="Mute all"><span></span></label></div>
+      <div class="setrow"><div><strong>Fade out music when idle</strong><br><small class="hint">Minutes without clicking, typing, touching or scrolling (1 to 30).</small></div>
+        <input type="number" id="idleMin" min="1" max="30" step="1" style="width:80px" aria-label="Idle minutes"></div>
       <div id="volList"></div>
+      <div class="row"><button id="resetVol">Reset Volumes to Default</button></div>
     </section>
     <section class="panel">
       <div class="setrow"><div><strong>Developer mode</strong><br><small class="hint">Clear the current challenge, force HARDMODE, and pick a challenge manually.</small></div>
@@ -140,7 +145,7 @@ table{width:100%;border-collapse:collapse}th,td{padding:8px 6px;text-align:left;
 <div class="modal" id="aboutModal"><div class="sheet small">
   <header><h2>About</h2><button class="closeBtn">Close</button></header>
   <p><strong>Daily Challenge</strong><br>Build: <span id="buildNum"></span></p>
-  <p><a href="https://github.com/Jooshiesaur/Daily-Challenge" target="_blank" rel="noopener" style="color:var(--ink)">GitHub repository</a></p>
+  <p><a id="ghLink" href="https://github.com/Jooshiesaur/Daily-Challenge" target="_blank" rel="noopener" style="color:var(--ink)">GitHub repository</a></p>
 </div></div>
 
 <!-- Challenge rules -->
@@ -166,7 +171,12 @@ table{width:100%;border-collapse:collapse}th,td{padding:8px 6px;text-align:left;
 
 <!-- History -->
 <div class="modal" id="histModal"><div class="sheet">
-  <header><h2>History</h2><div><button id="clearHist">Clear</button> <button class="closeBtn">Close</button></div></header>
+  <header><h2>History</h2><div><button id="editHist">Edit</button> <button id="clearHist">Clear</button> <button class="closeBtn">Close</button></div></header>
+  <div id="histEdit" class="card" hidden style="padding:14px;margin-bottom:12px">
+    <strong id="heName"></strong><div class="hint" id="heLabel"></div>
+    <div class="row"><button id="heMinus" aria-label="Decrease">−</button><span class="count" id="heVal" style="font-size:2rem"></span><button id="hePlus" aria-label="Increase">+</button></div>
+    <div class="row"><button id="heSave" class="primary">Save</button><button id="heCancel">Cancel</button></div>
+  </div>
   <div style="overflow-x:auto"><table><thead><tr><th>Date</th><th>Challenge</th><th>Mode</th><th>Score</th><th>Result</th></tr></thead><tbody id="histBody"></tbody></table></div>
   <p id="histEmpty" class="hint">Nothing here yet. Draw your first challenge!</p>
 </div></div>
@@ -221,7 +231,7 @@ table{width:100%;border-collapse:collapse}th,td{padding:8px 6px;text-align:left;
 /* =====================================================================
    BUILD NUMBER: change the text between the quotes to update the version
    ===================================================================== */
-const BUILD='v0.3.1';
+const BUILD='v0.3.2';
 
 /* =====================================================================
    DEFAULT VOLUMES (percent, 0-100). Edit these numbers to change the
@@ -230,12 +240,13 @@ const BUILD='v0.3.1';
    saved data) to see new defaults.
    ===================================================================== */
 const DEFAULT_VOL={
-  DC_ButtonPress:70, DC_ToggleSwitch:40, DC_DrawChallenge:70, DC_Goal:80, DC_Success:55,
+  DC_ButtonPress:70, DC_ToggleSwitch:60, DC_DrawChallenge:70, DC_Goal:80, DC_Success:55,
   DC_LifeEasy:70, DC_LifeHard:35, DC_FailEasy:50, DC_FailHard:50, DC_BgmEasy:60, DC_BgmHard:60
 };
 const SOUNDS=[['DC_ButtonPress','Button press'],['DC_ToggleSwitch','Toggle switch'],['DC_DrawChallenge','Draw a challenge'],['DC_Goal','Goal completed'],['DC_Success','Challenge success'],
  ['DC_LifeEasy','Life lost (Easy)'],['DC_LifeHard','Life lost (HARDMODE)'],['DC_FailEasy','Fail (Easy)'],['DC_FailHard','Fail (HARDMODE)'],['DC_BgmEasy','Music (Easy)'],['DC_BgmHard','Music (HARDMODE)']];
 const BGM=['DC_BgmEasy','DC_BgmHard'];
+const AUDIO_EXT='mp3';   // audio file type used for every file in the Sounds folder
 const MISSED_AFTER_MIN=120;   // minutes after the HARDMODE time when an undrawn day becomes a fail
 
 const KEY_CH='dc_challenges',KEY_HIST='dc_history',KEY_TODAY='dc_today',KEY_SET='dc_settings',KEY_SEEN='dc_lastSeen',KEY_DEF='dc_seenDefaults',KEY_MIG='dc_mig03';
@@ -243,9 +254,9 @@ const DEFAULT_RANGES={lives:{e:[3,12],h:[5,20]},goal:{e:[3,9],h:[5,16]}};
 
 const DEFAULTS=[
  {id:'none',name:'None!',description:'No challenge today. Enjoy your dessert!',info:'No challenge for the day, automatically successful.',weight:1,type:'none',sub:[],secret:false,range:{},hasHard:false,hard:{}},
- {id:'cat',name:'Catastrophe',description:"Can't touch cats today.",info:'You cannot touch any cats today. If any part of your body makes contact with a feline creature, you lose a life. Once you have touched a cat, continuing to pet it, as long as one body part remains in contact the whole time, only counts as one life.',weight:3,type:'lives',sub:[],secret:false,range:{},hasHard:true,
-  hard:{name:'Cataclysm',description:"Can't touch OR look at cats (photos and videos count!).",info:'On HARDMODE, every single touch counts as a lost life.',sub:[]}},
- {id:'color',name:'Anaphicolour',description:"Can't touch anything {sub} today.",info:'You cannot touch a specific colour today. If your body makes contact with an object (Including screens!) that reflects wavelengths in the range of the colour rolled, you lose a life. Continuing to make contact with something only counts as one life. Your clothing does not count, unless you want it to.',weight:3,type:'lives',secret:false,range:{},
+ {id:'cat',name:'Catastrophe',description:"Can't touch cats today.",info:'You cannot touch any cats today. If any part of your body makes contact with a feline creature, you lose a life. On easy mode, once you have touched a cat, continuing to pet it, as long as one body part remains in contact the whole time, only counts as one life.',weight:2,type:'lives',sub:[],secret:false,range:{},hasHard:true,
+  hard:{name:'Cataclysm',description:"Can't touch cats AT ALL today.",info:"On HARDMODE, every single touch counts as a lost life, including when you're touching the same (Movable, so not walls or floors) object as the cat.",sub:[]}},
+ {id:'color',name:'Anaphicolour',description:"Can't touch anything {sub} today.",info:'You cannot touch a specific colour today. If your body makes contact with an object that reflects wavelengths in the range of the colour rolled, you lose a life. Continuing to make contact with something only counts as one life.',weight:3,type:'lives',secret:false,range:{},
   sub:['Red','Blue','Green','Yellow','Purple','Orange'],hasHard:true,
   hard:{name:'Double Anaphicolour',description:"Can't touch anything in these colours today: {sub}.",info:'On HARDMODE, there might be multiple colours to look out for.',sub:['Red + Blue','Green + Yellow','Purple + Orange','Red + Green','Blue + Orange','Yellow + Purple']}},
  {id:'chuckle',name:'Chuckle Muck',description:"Can't laugh, chuckle or giggle.",info:'No laughing, chuckling, or giggling. If you make a noise from being humored, you lose a life.',weight:3,type:'lives',sub:[],secret:false,range:{},hasHard:true,
@@ -253,8 +264,8 @@ const DEFAULTS=[
  {id:'cold',name:'Cold Shoulder',description:'Use your non-dominant hand for tasks you normally do with your dominant hand.',info:'Today, you must use your non-dominant hand for tasks you commonly use your dominant hand for (anything you use your dominant hand for at least 70% of the time). You achieve a goal for every unique TASK you do, not every time you do it. Example: If you use your computer mouse from the left instead of the right, you only get one goal achieved. However, you must continue doing these tasks with your non-dominant hand until the challenge is complete.',weight:3,type:'goal',sub:[],secret:false,range:{},hasHard:false,hard:{}},
  {id:'reflect',name:'Reflective Reaper',description:'Do not make eye contact with your own reflection.',info:'You cannot look at your own reflection today. You lose a life if you make eye contact with yourself.',weight:3,type:'lives',sub:[],secret:false,range:{},hasHard:true,
   hard:{name:'Reflective Reaper',description:'Do not look at ANY part of yourself in a reflection.',info:'On HARDMODE, you lose a life if you even look at any part of yourself in the reflection.',sub:[]}},
- {id:'secret',name:'Secret Life',description:'Your secret task: {sub}',info:'Today, you have a secret task viewable on the main screen. You must complete this task the target number of times while keeping it secret. If someone else guesses your task, you fail. Feel free to add your own tasks to the list in the editor!',weight:3,type:'goal',secret:true,range:{},
-  sub:['Hummingbird - Hum a song in every room you enter.','Facinatory - Say "fascinating" at least once in {goal} conversations.','The Posing Doorman - Strike a random pose whenever a door opens. This includes when you open a door, as well as other people in your vicinity.','Sneaky Snitch - Sneak around other people like a cartoon criminal.','The Confusing Cleaner - Gently wipe every clean object you see, while ignoring dirty ones.',
+ {id:'secret',name:'Secret Life',description:'Your secret task: {sub}.',info:'Today, you have a secret task viewable on the main screen. You must complete this task the target number of times while keeping it secret. If someone else guesses your task, you fail. Feel free to add your own tasks to the list in the editor!',weight:3,type:'goal',secret:true,range:{},
+  sub:['Hum a song in every room you enter','Say "fascinating" in conversation','T-pose whenever a door opens',
    'Reverse Weeping Angel - Whenever another person is in your line of sight, you are only allowed to move while they are actively looking at you. If they look away, freeze until they look back or leave your sight.',
    'Double Agent - Pretend you are doing a different, made-up secret task. You complete a goal every time someone guesses your fake task, but you immediately fail if someone figures out you\'re faking it.',
    'Casual Poet - Sneak rhymes into completely normal sentences during conversation without acknowledging them or changing your tone.'],hasHard:false,hard:{}},
@@ -266,12 +277,13 @@ const DEFAULTS=[
   hard:{name:'Stomper',description:'Every step must be a stomp. Every non-stomp step costs a life.',info:"On HARDMODE, you lose a life for every individual step that isn't a stomp.",sub:[]}}
 ];
 
+DEFAULTS.forEach(d=>d.weightMultiplier=1.0);   // placeholder for the future repeat-prevention system (kept separate from base weight)
 const load=(k,fb)=>{try{return JSON.parse(localStorage.getItem(k))??fb}catch(e){return fb}};
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 let challenges=load(KEY_CH,null)||structuredClone(DEFAULTS);
 let history=load(KEY_HIST,[]);
 let today=load(KEY_TODAY,null);
-let S=Object.assign({hardMin:600,endMin:1080,dark:false,weekend:true,dev:false,vol:{}},load(KEY_SET,{}));
+let S=Object.assign({hardMin:600,endMin:1080,dark:false,weekend:true,dev:false,vol:{},muted:false,idleMin:10},load(KEY_SET,{}));
 let devHard=null,lastSig='',checkin=false,lastSeen=load(KEY_SEEN,0);
 
 /* ---- upgrades for data saved by older versions ---- */
@@ -285,6 +297,12 @@ challenges.forEach(c=>{const d=DEFAULTS.find(x=>x.id===c.id);if(c.info===undefin
     if(sec)add.forEach(t=>{if(!sec.sub.includes(t))sec.sub.push(t)});
     save(KEY_MIG,true);
   }
+  if(!load('dc_mig032',false)){   // v0.3.2: Catastrophe weight 3 -> 2 and new hardmode rule (only if the user hasn't customised them)
+    const cat=challenges.find(c=>c.id==='cat');
+    if(cat){if(cat.weight===3)cat.weight=2;if(cat.hard&&cat.hard.info==='On HARDMODE, every single touch counts as a lost life.')cat.hard.info=DEFAULTS.find(d=>d.id==='cat').hard.info}
+    save('dc_mig032',true);
+  }
+  challenges.forEach(c=>{if(c.weightMultiplier===undefined)c.weightMultiplier=1.0});
   save(KEY_DEF,seen);save(KEY_CH,challenges);
 })();
 
@@ -298,10 +316,12 @@ const rng=(a,b)=>{if(b<a)[a,b]=[b,a];return a+Math.floor(Math.random()*(b-a+1))}
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 const esc=s=>String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 const lines=t=>t.split('\n').map(s=>s.trim()).filter(Boolean);
+/* Rolls use the permanent base weight only. FUTURE: change the return to  c.weight*(c.weightMultiplier??1)  to activate repeat-prevention. */
+const effectiveWeight=c=>c.weight;
 function weightedPick(list){
-  const pool=list.filter(c=>c.weight>0);if(!pool.length)return null;
-  let r=Math.random()*pool.reduce((s,c)=>s+c.weight,0);
-  for(const c of pool){r-=c.weight;if(r<=0)return c}return pool[pool.length-1];
+  const pool=list.filter(c=>effectiveWeight(c)>0);if(!pool.length)return null;
+  let r=Math.random()*pool.reduce((s,c)=>s+effectiveWeight(c),0);
+  for(const c of pool){r-=effectiveWeight(c);if(r<=0)return c}return pool[pool.length-1];
 }
 const weekendBlocked=d=>S.weekend&&!S.dev&&(d.getDay()===0||d.getDay()===6);
 const isToday=d=>today&&today.date===dateKey(d);
@@ -310,25 +330,25 @@ const missedMin=()=>S.hardMin+MISSED_AFTER_MIN;
 const endTs=d=>{const e=new Date(d);e.setHours(Math.floor(S.endMin/60),S.endMin%60,0,0);return e.getTime()};
 
 /* ===== sound effects ===== */
-const vol=n=>(S.vol[n]??DEFAULT_VOL[n]??70)/100;
-function play(n){try{const a=new Audio('Sounds/'+n+'.mp3');a.volume=Math.min(1,vol(n));a.play().catch(()=>{})}catch(e){}}
+const vol=n=>S.muted?0:(S.vol[n]??DEFAULT_VOL[n]??70)/100;   // Mute All silences everything without touching saved levels
+function play(n){try{const a=new Audio('Sounds/'+n+'.'+AUDIO_EXT);a.volume=Math.min(1,vol(n));a.play().catch(()=>{})}catch(e){}}
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(b&&!b.disabled&&!b.hasAttribute('data-nosound'))play('DC_ButtonPress')});
 document.addEventListener('change',e=>{if(e.target.closest('.sw'))play('DC_ToggleSwitch')});
 
 /* ===== background music: looping, cross-fading ===== */
-let ctx=null,interacted=false,musicWant=null,fadeTimer=0;const M={};
+let ctx=null,interacted=false,musicWant=null,fadeTimer=0,idle=false,lastActive=Date.now();const M={};
 const trk=n=>M[n]||(M[n]={name:n,level:0,tok:0,started:false,gain:null,src:null,el:null});
 function applyLevel(t){const v=t.level*vol(t.name);if(t.gain)t.gain.gain.value=v;else if(t.el)t.el.volume=Math.min(1,v)}
 async function startTrack(t){
   t.started=true;const k=++t.tok;
   try{   // gapless loop via Web Audio (needs the page served over http/https)
     ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();ctx.resume();
-    const r=await fetch('Sounds/'+t.name+'.mp3');if(!r.ok)throw 0;
+    const r=await fetch('Sounds/'+t.name+'.'+AUDIO_EXT);if(!r.ok)throw 0;
     const buf=await ctx.decodeAudioData(await r.arrayBuffer());if(k!==t.tok)return;
     t.gain=ctx.createGain();t.gain.connect(ctx.destination);applyLevel(t);
     t.src=ctx.createBufferSource();t.src.buffer=buf;t.src.loop=true;t.src.connect(t.gain);t.src.start();
   }catch(e){   // fallback (e.g. opened straight from a file): normal looping audio tag
-    if(k!==t.tok)return;t.el=new Audio('Sounds/'+t.name+'.mp3');t.el.loop=true;applyLevel(t);t.el.play().catch(()=>{});
+    if(k!==t.tok)return;t.el=new Audio('Sounds/'+t.name+'.'+AUDIO_EXT);t.el.loop=true;applyLevel(t);t.el.play().catch(()=>{});
   }
 }
 function stopTrack(t){t.started=false;t.tok++;try{t.src&&t.src.stop()}catch(e){}try{t.el&&t.el.pause()}catch(e){}t.src=t.gain=t.el=null}
@@ -346,13 +366,17 @@ function runMusic(){
 }
 function syncMusic(){
   const now=new Date();let want=null;
-  if(!weekendBlocked(now)){
+  if(!weekendBlocked(now)&&!S.muted&&!idle){
     if(isToday(now)){if(today.status==='active')want=today.hard?'DC_BgmHard':'DC_BgmEasy'}   // music stops once the challenge is over
     else want=theme(now).pal==='hard'?'DC_BgmHard':'DC_BgmEasy';
   }
   musicWant=want;if(interacted)runMusic();
 }
 ['click','keydown'].forEach(ev=>document.addEventListener(ev,()=>{if(!interacted){interacted=true;syncMusic()}}));
+/* Real interactions only (mouse movement is ignored). Any of these wakes the music up again after an idle fade-out. */
+const onActive=()=>{lastActive=Date.now();if(idle){idle=false;syncMusic()}};
+['mousedown','keydown','touchstart'].forEach(ev=>document.addEventListener(ev,onActive,{capture:true,passive:true}));
+document.addEventListener('scroll',onActive,{capture:true,passive:true});
 
 /* ===== menus (all share one slide+fade animation) ===== */
 const openM=id=>$(id).classList.add('open');
@@ -392,7 +416,7 @@ function drawChallenge(forced,opts={}){
 function finish(status,delay=0){
   today.status=status;
   const score=today.type==='lives'?`${today.value}/${today.max} lives left`:today.type==='goal'?`${today.value}/${today.max} done`:'n/a';
-  history.unshift({date:today.date,name:today.name,mode:today.hard?'HARDMODE':'Easy',score,outcome:status});
+  history.unshift({date:today.date,name:today.name,mode:today.hard?'HARDMODE':'Easy',score,outcome:status,type:today.type,value:today.value,max:today.max});
   save(KEY_HIST,history);save(KEY_TODAY,today);
   const snd=status==='won'?'DC_Success':today.hard?'DC_FailHard':'DC_FailEasy';
   delay?setTimeout(()=>play(snd),delay):play(snd);
@@ -419,20 +443,21 @@ function checkMissed(now){
 /* End of day: auto-finish if the user was watching, otherwise show the check-in pop-up */
 function checkExpiry(now){
   if(!active())return;
-  if(today.date!==dateKey(now)){if(checkin){checkin=false;closeM('checkinModal')}concludeNow();return}
+  if(today.date!==dateKey(now)){if(checkin){checkin=false;closeM('checkinModal')}concludeNow();return}   // new day: auto-conclude
+  if(today.pendingCheckIn){if(!checkin)showCheckin();return}   // saved in localStorage, so a reload brings the pop-up back
   if(minNow(now)>=S.endMin){
-    if(checkin)return;
     if(lastSeen>=endTs(now)-3000)concludeNow();
-    else{checkin=true;$('ciEnd').textContent=fmtT(S.endMin);renderCheckin();openM('checkinModal')}
+    else{today.pendingCheckIn=true;save(KEY_TODAY,today);showCheckin()}
   }
 }
+function showCheckin(){checkin=true;$('ciEnd').textContent=fmtT(S.endMin);renderCheckin();openM('checkinModal')}
 function renderCheckin(){
   $('ciLabel').textContent=today.type==='goal'?'Goals completed':'Lives remaining';
   $('ciVal').textContent=`${today.value} / ${today.max}`;
 }
 $('ciMinus').onclick=()=>{today.value=Math.max(0,today.value-1);save(KEY_TODAY,today);renderCheckin()};
 $('ciPlus').onclick=()=>{today.value=Math.min(today.max,today.value+1);save(KEY_TODAY,today);renderCheckin()};
-$('ciDone').onclick=()=>{checkin=false;closeM('checkinModal');concludeNow()};
+$('ciDone').onclick=()=>{checkin=false;closeM('checkinModal');delete today.pendingCheckIn;concludeNow()};
 
 /* ===== theme: which palette + badge applies right now ===== */
 function theme(now){
@@ -533,6 +558,7 @@ function tick(){
   checkMissed(now);checkExpiry(now);
   const sig=[theme(now).pal,isToday(now)&&today.status,isToday(now)&&today.hard,weekendBlocked(now),minNow(now)>=S.endMin,S.dev,devHard].join();
   if(sig!==lastSig){lastSig=sig;render()}else updateCountdown(now);
+  if(interacted&&!idle&&musicWant&&Date.now()-lastActive>=S.idleMin*60000){idle=true;syncMusic()}   // fade music out after the idle time
   if(document.visibilityState==='visible'){lastSeen=Date.now();save(KEY_SEEN,lastSeen)}   // used by the away-at-end-time check
 }
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')tick()});
@@ -561,6 +587,11 @@ function renderVol(){
   $('volList').querySelectorAll('input').forEach(i=>i.oninput=()=>{S.vol[i.dataset.id]=+i.value;$('v_'+i.dataset.id).textContent=i.value+'%';saveS();BGM.forEach(n=>applyLevel(trk(n)))});
   $('volList').querySelectorAll('[data-test]').forEach(b=>b.onclick=()=>play(b.dataset.test));
 }
+$('muteSw').checked=!!S.muted;$('idleMin').value=S.idleMin;
+$('muteSw').onchange=e=>{S.muted=e.target.checked;saveS();BGM.forEach(n=>applyLevel(trk(n)));syncMusic()};
+$('idleMin').onchange=e=>{let v=e.target.value===''?10:Math.round(Number(e.target.value));if(!isFinite(v))v=10;v=Math.min(30,Math.max(1,v));S.idleMin=v;e.target.value=v;saveS()};
+$('resetVol').onclick=()=>askConfirm('Reset every volume slider to its default?',()=>{S.vol={};saveS();renderVol();BGM.forEach(n=>applyLevel(trk(n)))});
+$('ghLink').onclick=()=>closeM('aboutModal');   // the link still opens; the About menu closes
 /* developer tools */
 function fillPick(){$('devPick').innerHTML=challenges.map((c,i)=>`<option value="${i}">${esc(c.name)}</option>`).join('')}
 $('devHard').onclick=()=>{devHard=devHard===null?true:devHard===true?false:null;lastSig='';tick()};
@@ -585,10 +616,38 @@ $('saveTimes').onclick=()=>{
 function renderHistory(){
   $('histBody').innerHTML=history.map(h=>`<tr><td>${esc(h.date)}</td><td>${esc(h.name)}</td><td>${esc(h.mode)}</td><td>${esc(h.score)}</td>
     <td class="${h.outcome==='won'?'win':'loss'}">${h.outcome==='won'?'Win':'Loss'}</td></tr>`).join('');
-  $('histEmpty').hidden=history.length>0;
+  $('histEmpty').hidden=history.length>0;$('histEdit').hidden=true;
 }
 $('btnHist').onclick=()=>{renderHistory();openM('histModal')};
 $('clearHist').onclick=()=>askConfirm('Erase all history?',()=>{history=[];save(KEY_HIST,history);renderHistory()});
+/* Edit: only the lives/goals of the most recent entry */
+let heInfo=null,heVal=0;
+function histEditable(h){
+  if((h.type==='lives'||h.type==='goal')&&Number.isFinite(h.max)&&Number.isFinite(h.value))return{type:h.type,value:h.value,max:h.max};
+  const m=/^(\d+)\/(\d+) (lives left|done)/.exec(h.score||'');   // entries saved by older versions
+  return m?{type:m[3]==='done'?'goal':'lives',value:+m[1],max:+m[2]}:null;
+}
+const heRender=()=>{$('heVal').textContent=`${heVal} / ${heInfo.max}`};
+$('editHist').onclick=()=>{
+  const h=history[0];
+  if(!h){askConfirm('There are no history entries to edit yet.',()=>{});return}
+  heInfo=histEditable(h);
+  if(!heInfo){askConfirm('The latest entry has no lives or goals to edit.',()=>{});return}
+  heVal=heInfo.value;$('heName').textContent=`${h.date} · ${h.name}`;
+  $('heLabel').textContent=heInfo.type==='lives'?'Lives remaining':'Goals completed';
+  heRender();$('histEdit').hidden=false;
+};
+$('heMinus').onclick=()=>{heVal=Math.max(0,heVal-1);heRender()};
+$('hePlus').onclick=()=>{heVal=Math.min(heInfo.max,heVal+1);heRender()};
+$('heCancel').onclick=()=>{$('histEdit').hidden=true};
+$('heSave').onclick=()=>{
+  const h=history[0],out=(heInfo.type==='lives'?heVal>=1:heVal>=heInfo.max)?'won':'lost';   // outcome follows the same rules as a normal finish
+  h.type=heInfo.type;h.max=heInfo.max;h.value=heVal;
+  h.score=heInfo.type==='lives'?`${heVal}/${heInfo.max} lives left`:`${heVal}/${heInfo.max} done`;
+  h.outcome=out;save(KEY_HIST,history);
+  if(today&&today.status!=='active'&&today.date===h.date&&today.name===h.name&&today.type===heInfo.type){today.value=heVal;today.status=out;save(KEY_TODAY,today);lastSig='';tick()}
+  renderHistory();
+};
 
 /* ===== editor ===== */
 let editing=null;
@@ -619,7 +678,7 @@ $('saveCh').onclick=()=>{
   save(KEY_CH,challenges);$('form').hidden=true;editing=null;renderList();fillPick();
 };
 $('cancelCh').onclick=()=>{$('form').hidden=true;editing=null};
-$('addCh').onclick=()=>openForm({id:'c'+Date.now(),name:'',description:'',info:'',weight:3,type:'lives',sub:[],secret:false,range:{},hasHard:false,hard:{}});
+$('addCh').onclick=()=>openForm({id:'c'+Date.now(),name:'',description:'',info:'',weight:3,weightMultiplier:1.0,type:'lives',sub:[],secret:false,range:{},hasHard:false,hard:{}});
 $('delCh').onclick=()=>{if(editing)askConfirm('Delete this challenge?',()=>{challenges=challenges.filter(c=>c!==editing);save(KEY_CH,challenges);$('form').hidden=true;editing=null;renderList();fillPick()})};
 $('fHasHard').onchange=e=>$('hardBox').hidden=!e.target.checked;
 $('resetBtn').onclick=()=>askConfirm('Replace all challenges with the defaults?',()=>{challenges=structuredClone(DEFAULTS);save(KEY_CH,challenges);save(KEY_DEF,DEFAULTS.map(d=>d.id));$('form').hidden=true;renderList();fillPick()});
@@ -634,7 +693,7 @@ $('impFile').onchange=e=>{
   r.onload=()=>{try{
     const d=JSON.parse(r.result),list=Array.isArray(d)?d:d.challenges;
     if(!Array.isArray(list))throw new Error('No challenges found');
-    challenges=list.map((c,i)=>({id:c.id||'imp'+Date.now()+i,name:String(c.name||'Untitled'),description:String(c.description||''),info:String(c.info||''),weight:Number(c.weight)||0,
+    challenges=list.map((c,i)=>({id:c.id||'imp'+Date.now()+i,name:String(c.name||'Untitled'),description:String(c.description||''),info:String(c.info||''),weight:Number(c.weight)||0,weightMultiplier:Number.isFinite(+c.weightMultiplier)?+c.weightMultiplier:1,
       type:['lives','goal','none'].includes(c.type)?c.type:'lives',sub:Array.isArray(c.sub)?c.sub.map(String):[],secret:!!c.secret,range:c.range||{},hasHard:!!c.hasHard,hard:c.hard||{}}));
     if(Array.isArray(d.history)){history=d.history;save(KEY_HIST,history)}
     save(KEY_CH,challenges);save(KEY_DEF,DEFAULTS.map(x=>x.id));renderList();fillPick();askConfirm('Import complete!',()=>{});
